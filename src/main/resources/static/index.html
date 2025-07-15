@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>To-Do List 💖</title>
+  <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@400;600&display=swap" rel="stylesheet"/>
+  <style>
+    :root {
+      --bg-color: #fff0f5;
+      --card-color: #ffffff;
+      --text-color: #333;
+      --accent-color: #ffb6c1;
+      --strike-color: #999;
+    }
+
+    body.dark {
+      --bg-color: #1f1f1f;
+      --card-color: #2c2c2c;
+      --text-color: #f0f0f0;
+      --accent-color: #ff9ecb;
+      --strike-color: #777;
+    }
+
+    body {
+      background-color: var(--bg-color);
+      font-family: 'Quicksand', sans-serif;
+      display: flex;
+      justify-content: center;
+      padding: 40px 20px;
+      color: var(--text-color);
+      transition: background 0.3s ease, color 0.3s ease;
+    }
+
+    .container {
+      max-width: 600px;
+      width: 100%;
+      background: var(--card-color);
+      border-radius: 15px;
+      padding: 30px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+    }
+
+    h1 {
+      text-align: center;
+      color: var(--accent-color);
+    }
+
+    .input-section {
+      display: flex;
+      margin-top: 20px;
+    }
+
+    .input-section input {
+      flex: 1;
+      padding: 12px;
+      border: 2px solid var(--accent-color);
+      border-radius: 8px;
+      font-size: 16px;
+      margin-right: 10px;
+      background-color: var(--card-color);
+      color: var(--text-color);
+    }
+
+    .input-section button {
+      background-color: var(--accent-color);
+      color: white;
+      border: none;
+      padding: 12px 18px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+
+    .filters {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin: 20px 0;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .filters select {
+      padding: 8px;
+      border-radius: 6px;
+      border: 1px solid var(--accent-color);
+      background-color: var(--card-color);
+      color: var(--text-color);
+    }
+
+    .task-list {
+      list-style: none;
+      padding: 0;
+    }
+
+    .task {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px;
+      border-bottom: 1px solid #e0e0e0;
+    }
+
+    .task span {
+      flex: 1;
+      margin-left: 10px;
+      font-size: 16px;
+    }
+
+    .task.completed span {
+      text-decoration: line-through;
+      color: var(--strike-color);
+    }
+
+    .task button {
+      background-color: transparent;
+      border: none;
+      cursor: pointer;
+      font-size: 16px;
+      margin-left: 8px;
+    }
+
+    .dark-toggle {
+      text-align: right;
+    }
+
+    .dark-toggle button {
+      background-color: var(--accent-color);
+      color: white;
+      padding: 6px 14px;
+      border: none;
+      border-radius: 20px;
+      cursor: pointer;
+    }
+
+    input[type="checkbox"] {
+      transform: scale(1.2);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="dark-toggle">
+      <button onclick="toggleDarkMode()">🌙 Dark Mode</button>
+    </div>
+    <h1>📝 My To-Do List</h1>
+
+    <div class="input-section">
+      <input type="text" id="new-task" placeholder="Enter new task..." />
+      <button onclick="addTask()">Add Task</button>
+    </div>
+
+    <div class="filters">
+      <div>
+        <label for="filter">Status:</label>
+        <select id="filter" onchange="renderTasks()">
+          <option value="all">All</option>
+          <option value="pending">Pending</option>
+          <option value="completed">Completed</option>
+        </select>
+      </div>
+      <div>
+        <label for="sort">Sort:</label>
+        <select id="sort" onchange="renderTasks()">
+          <option value="newest">Newest</option>
+          <option value="oldest">Oldest</option>
+        </select>
+      </div>
+    </div>
+
+    <ul class="task-list" id="task-list"></ul>
+  </div>
+
+  <script>
+    let tasks = [];
+
+    const API_URL = "http://localhost:8080/api/tasks";
+
+    async function fetchTasks() {
+      const res = await fetch(API_URL);
+      tasks = await res.json();
+      renderTasks();
+    }
+
+    async function addTask() {
+      const input = document.getElementById("new-task");
+      const title = input.value.trim();
+      if (!title) return;
+
+      const res = await fetch(API_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title })
+      });
+
+      input.value = "";
+      await fetchTasks();
+    }
+
+    async function toggleCompleted(task) {
+      await fetch(`${API_URL}/${task.id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...task, completed: !task.completed })
+      });
+      await fetchTasks();
+    }
+
+    async function deleteTask(id) {
+      await fetch(`${API_URL}/${id}`, { method: "DELETE" });
+      await fetchTasks();
+    }
+
+    async function updateTaskTitle(task, newTitle) {
+      await fetch(`${API_URL}/${task.id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...task, title: newTitle })
+      });
+      await fetchTasks();
+    }
+
+    function renderTasks() {
+      const list = document.getElementById("task-list");
+      const filter = document.getElementById("filter").value;
+      const sort = document.getElementById("sort").value;
+
+      let filtered = tasks;
+      if (filter === "completed") {
+        filtered = filtered.filter(t => t.completed);
+      } else if (filter === "pending") {
+        filtered = filtered.filter(t => !t.completed);
+      }
+
+      filtered.sort((a, b) => {
+        const aDate = new Date(a.createdAt);
+        const bDate = new Date(b.createdAt);
+        return sort === "newest" ? bDate - aDate : aDate - bDate;
+      });
+
+      list.innerHTML = "";
+      filtered.forEach(task => {
+        const li = document.createElement("li");
+        li.className = "task" + (task.completed ? " completed" : "");
+
+        const checkbox = document.createElement("input");
+        checkbox.type = "checkbox";
+        checkbox.checked = task.completed;
+        checkbox.onchange = () => toggleCompleted(task);
+
+        const titleSpan = document.createElement("span");
+        titleSpan.textContent = task.title;
+        titleSpan.contentEditable = true;
+        titleSpan.onblur = () => updateTaskTitle(task, titleSpan.textContent.trim());
+
+        const deleteBtn = document.createElement("button");
+        deleteBtn.textContent = "✖";
+        deleteBtn.onclick = () => deleteTask(task.id);
+
+        li.appendChild(checkbox);
+        li.appendChild(titleSpan);
+        li.appendChild(deleteBtn);
+        list.appendChild(li);
+      });
+    }
+
+    function toggleDarkMode() {
+      document.body.classList.toggle("dark");
+    }
+
+    fetchTasks();
+  </script>
+</body>
+</html>
